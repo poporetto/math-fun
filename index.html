@@ -158,6 +158,7 @@
 
   .mute-toggle{ font-size:9px; padding:8px 10px; }
 
+
   @media (max-width:480px){
     .titlewrap h1{ font-size:20px; }
     #question{ font-size:20px; }
@@ -198,8 +199,8 @@
   <!-- ============ Start screen ============ -->
   <div class="screen" id="startScreen">
     <div class="titlewrap">
-      <h1>AILSEY'S<br>MATH ADVENTURE</h1>
-      <p>Multiplication 1 → 20 ❄️💖<br>Learn with Ailsey &amp; her little sister, Anya!</p>
+      <h1 id="titleH1">AILSEY'S<br>MATH ADVENTURE</h1>
+      <p id="titleSub">Multiplication 1 → 20 ❄️💖<br>Learn with Ailsey &amp; her little sister, Anya!</p>
     </div>
     <div class="row">
       <button class="pxbtn green" id="playBtn">▶ PLAY</button>
@@ -236,7 +237,7 @@
     <div class="panelbox">
       <h2>HOW TO PLAY</h2>
       <p style="text-align:left;">
-        💖 Anya, your little sister, cheers for every right answer!<br><br>
+        <span id="howWho">💖 Anya, your little sister, cheers for every right answer!</span><br><br>
         ✦ Pick a mode: ×, + or ÷ — then read the question.<br>
         ✦ Tap the correct answer (4 choices).<br>
         ✦ Build a 🔥 streak for bonus points.<br>
@@ -299,8 +300,8 @@ const Sound = (() => {
    THREE.JS SCENE
    ============================================================ */
 let renderer, scene, camera, clock;
-let ailsey, anya, snowParticles, hearts3D = [];
-let anyaBaseY = 0, ailseyBaseY = 0;
+let hero, buddy, snowParticles, hearts3D = [];
+let buddyBaseY = 0, heroBaseY = 0;
 let celebrate = 0;       // celebration timer
 let sadTimer = 0;
 const sceneEl = document.getElementById('scene');
@@ -310,6 +311,10 @@ const COL = {
   boot:0x5b3a86, eye:0x2a3d52, blush:0xff9bbd, gold:0xffd447,
   // Anya (little sister) palette
   dress2:0x7ec8ff, dress2Dark:0x4aa0e0, boot2:0x3a7fb5, bow:0xff8fc7,
+  // Lukas (boy) palette
+  lkHair:0x4a3526, lkTop:0x4caf6a, lkTopDark:0x37945a, lkPants:0x3a4a6b, lkBoot:0x2a2f45,
+  // Zachy (little brother) palette
+  zcHair:0x2e2218, zcTop:0xff8a5b, zcTopDark:0xe06a3c, zcPants:0x46566f,
   snow:0xf4fbff, ice:0xbfe9ff, iceDeep:0x7fc7f0,
   tree:0x2f8f5b, treeDark:0x1f6b40, trunk:0x6b4326
 };
@@ -356,11 +361,7 @@ function initThree(){
   fill.position.set(-6,5,-4); scene.add(fill);
 
   buildWorld();
-  ailsey = buildAilsey(); ailsey.position.set(-2.1, 0, 0); ailseyBaseY = 0;
-  ailsey.rotation.y = 0.35; scene.add(ailsey);
-
-  anya = buildAnya(); anya.position.set(2.1, 0, 0.3); anyaBaseY = 0;
-  anya.rotation.y = -0.4; scene.add(anya);
+  placeCast();
 
   buildSnow();
   build3DHearts();
@@ -444,28 +445,31 @@ function buildAilsey(){
   // dress (torso)
   vox(body, COL.dress, 1.0,0.9,0.6, 0,1.15,0);
   vox(body, COL.dressDark, 1.15,0.25,0.66, 0,0.75,0); // dress hem
-  // arms
-  const lArm = vox(body, COL.dress, 0.28,0.8,0.3, -0.62,1.2,0);
-  const rArm = vox(body, COL.dress, 0.28,0.8,0.3,  0.62,1.2,0);
-  vox(body, COL.skin, 0.28,0.2,0.3, -0.62,0.82,0); // hands
-  vox(body, COL.skin, 0.28,0.2,0.3,  0.62,0.82,0);
+  // arms — pivot groups hinged at the shoulder so they can pose
+  const lArm = new THREE.Group(); lArm.position.set(-0.62,1.6,0); body.add(lArm);
+  vox(lArm, COL.dress, 0.28,0.8,0.3, 0,-0.4,0);  // upper arm
+  vox(lArm, COL.skin,  0.28,0.2,0.3, 0,-0.9,0);  // hand
+  const rArm = new THREE.Group(); rArm.position.set(0.62,1.6,0); body.add(rArm);
+  vox(rArm, COL.dress, 0.28,0.8,0.3, 0,-0.4,0);
+  vox(rArm, COL.skin,  0.28,0.2,0.3, 0,-0.9,0);
   g.userData.lArm=lArm; g.userData.rArm=rArm;
 
   // head
   const head = new THREE.Group(); head.position.set(0,2.15,0); body.add(head);
   g.userData.head = head;
   vox(head, COL.skin, 0.9,0.85,0.8, 0,0,0);
-  // hair back (long black)
-  vox(head, COL.hair, 1.02,0.98,0.92, 0,0.06,-0.06);
+  // hair cap (top & back of head)
+  vox(head, COL.hair, 1.0,0.92,0.92, 0,0.08,-0.05);
   // re-add face skin in front
   vox(head, COL.skin, 0.82,0.78,0.05, 0,0,0.43);
-  // hair fringe
-  vox(head, COL.hair, 0.94,0.26,0.12, 0,0.34,0.42);
-  // long hair flowing down the back & sides
-  vox(head, COL.hair, 0.78,1.5,0.22, 0,-0.78,-0.42);   // back length
-  vox(head, COL.hair, 0.24,1.45,0.42, -0.5,-0.72,-0.05); // left strand
-  vox(head, COL.hair, 0.24,1.45,0.42,  0.5,-0.72,-0.05); // right strand
-  vox(head, COL.hair, 0.78,0.3,0.36, 0,-1.42,-0.18);   // hair tips
+  // shoulder-length hair: back panel + side strands framing the face
+  vox(head, COL.hair, 0.9,0.72,0.2, 0,-0.5,-0.4);        // back to shoulders
+  vox(head, COL.hair, 0.2,0.72,0.55, -0.5,-0.42,-0.02);  // left side
+  vox(head, COL.hair, 0.2,0.72,0.55,  0.5,-0.42,-0.02);  // right side
+  // right side-swept fringe (asymmetric — longer over the right)
+  vox(head, COL.hair, 0.92,0.2,0.12, 0,0.33,0.42);       // fringe top band
+  vox(head, COL.hair, 0.56,0.24,0.12, 0.2,0.22,0.43);    // swept down on the right
+  vox(head, COL.hair, 0.2,0.22,0.12, 0.4,0.08,0.43);     // right sweep tip
   // eyes
   vox(head, COL.eye, 0.12,0.16,0.05, -0.2,0.02,0.44);
   vox(head, COL.eye, 0.12,0.16,0.05,  0.2,0.02,0.44);
@@ -531,6 +535,23 @@ function buildAnya(){
   return g;
 }
 
+/* ----------------- Cast (Ailsey & Anya) ------------------- */
+const CAST = {
+  sisters: { hero:'Ailsey', buddy:'Anya', relation:'little sister', poss:'her',
+             heroEmoji:'❄️', buddyEmoji:'💖', sibling:'sis',
+             buildHero:buildAilsey, buildBuddy:buildAnya },
+};
+let CAST_NOW = CAST.sisters;
+
+function placeCast(){
+  if(hero) scene.remove(hero);
+  if(buddy) scene.remove(buddy);
+  hero = CAST_NOW.buildHero(); hero.position.set(-2.1,0,0); heroBaseY = 0;
+  hero.rotation.y = 0.35; scene.add(hero);
+  buddy = CAST_NOW.buildBuddy(); buddy.position.set(2.1,0,0.3); buddyBaseY = 0;
+  buddy.rotation.y = -0.4; scene.add(buddy);
+}
+
 /* ----------------- Snow particles -------------------------- */
 function buildSnow(){
   const N = 380;
@@ -575,39 +596,49 @@ function animate(){
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.getElapsedTime();
 
-  // gentle idle bob
-  if(ailsey){
-    ailsey.position.y = ailseyBaseY + Math.sin(t*1.5)*0.06;
-    ailsey.userData.head.rotation.z = Math.sin(t*0.8)*0.05;
+  if(hero){
+    const ud = hero.userData;
+    if(heroPoseTimer > 0){
+      heroPoseTimer -= dt;
+      applyHeroPose(hero, heroPose, t);
+    } else {
+      heroPose = 0;
+      hero.position.y = heroBaseY + Math.sin(t*1.5)*0.06;
+      hero.rotation.set(0,0.35,0);
+      ud.head.rotation.set(0,0, Math.sin(t*0.8)*0.05);
+      ud.lArm.rotation.set(0,0, Math.sin(t*1.4)*0.06);
+      ud.rArm.rotation.set(0,0,-Math.sin(t*1.4)*0.06);
+      ud.lLeg.rotation.set(0,0,0); ud.rLeg.rotation.set(0,0,0);
+    }
   }
 
-  if(anya){
+  if(buddy){
     const base = 0.82;
     if(celebrate > 0){
       celebrate -= dt;
       // jumping celebration
       const jp = Math.abs(Math.sin(t*10))*0.7;
-      anya.position.y = anyaBaseY + jp;
-      anya.rotation.y = -0.4 + Math.sin(t*12)*0.25;
-      anya.userData.head.rotation.x = Math.sin(t*12)*0.2;
-      anya.userData.lArm.rotation.x = -2.4; // arms up
-      anya.userData.rArm.rotation.x = -2.4;
-      anya.scale.set(base, base*(1.0+Math.sin(t*20)*0.05), base);
+      buddy.position.y = buddyBaseY + jp;
+      buddy.rotation.y = -0.4 + Math.sin(t*12)*0.25;
+      buddy.userData.head.rotation.x = Math.sin(t*12)*0.2;
+      buddy.userData.lArm.rotation.x = -2.4; // arms up
+      buddy.userData.rArm.rotation.x = -2.4;
+      buddy.scale.set(base, base*(1.0+Math.sin(t*20)*0.05), base);
     } else if(sadTimer > 0){
       sadTimer -= dt;
-      anya.position.y = anyaBaseY;
-      anya.userData.head.rotation.x = 0.25; // look down
-      anya.rotation.y = -0.4 + Math.sin(t*3)*0.04;
-      anya.userData.lArm.rotation.x = 0;
-      anya.userData.rArm.rotation.x = 0;
-      anya.scale.setScalar(base);
+      buddy.position.y = buddyBaseY;
+      buddy.userData.head.rotation.x = 0.25; // look down
+      buddy.rotation.y = -0.4 + Math.sin(t*3)*0.04;
+      buddy.userData.lArm.rotation.x = 0;
+      buddy.userData.rArm.rotation.x = 0;
+      buddy.scale.setScalar(base);
     } else {
-      anya.position.y = anyaBaseY + Math.sin(t*1.8+1)*0.05;
-      anya.userData.head.rotation.x = Math.sin(t*0.7)*0.05;
-      anya.rotation.y = -0.4;
-      anya.userData.lArm.rotation.x = Math.sin(t*1.5)*0.1;
-      anya.userData.rArm.rotation.x = -Math.sin(t*1.5)*0.1;
-      anya.scale.setScalar(base);
+      buddy.position.y = buddyBaseY + Math.sin(t*1.8+1)*0.05;
+      buddy.userData.head.rotation.x = Math.sin(t*0.7)*0.05;
+      buddy.rotation.y = -0.4;
+      buddy.userData.lArm.rotation.x = Math.sin(t*1.5)*0.1;
+      buddy.userData.rArm.rotation.x = -Math.sin(t*1.5)*0.1;
+      buddy.scale.setScalar(base);
     }
   }
 
@@ -654,8 +685,63 @@ function onResize(){
   renderer.setSize(window.innerWidth, window.innerHeight);
 }
 
-function playCelebrate(){ celebrate = 1.2; sadTimer = 0; burstConfetti(); }
-function playSad(){ sadTimer = 1.0; celebrate = 0; }
+// ---- Ailsey pose system (proud variations + a sad reaction) ----
+let heroPose = 0;        // 0 = idle, 1..4 = proud poses, -1 = sad
+let heroPoseTimer = 0;
+const HERO_PROUD_POSES = 4;
+
+function heroCelebrate(){
+  heroPose = 1 + Math.floor(Math.random()*HERO_PROUD_POSES);
+  heroPoseTimer = 1.2;
+}
+function heroSad(){ heroPose = -1; heroPoseTimer = 1.0; }
+
+function applyHeroPose(g, pose, t){
+  const ud = g.userData;
+  // reset every frame, then apply the active pose
+  ud.lArm.rotation.set(0,0,0); ud.rArm.rotation.set(0,0,0);
+  ud.lLeg.rotation.set(0,0,0); ud.rLeg.rotation.set(0,0,0);
+  ud.head.rotation.set(0,0,0);
+  g.rotation.set(0,0.35,0); g.position.y = heroBaseY;
+
+  switch(pose){
+    case 1: { // double victory jump, both arms up in a wide V
+      g.position.y = heroBaseY + Math.abs(Math.sin(t*9))*0.5;
+      g.rotation.y = 0.35 + Math.sin(t*10)*0.12;
+      ud.lArm.rotation.z = -2.3 - Math.sin(t*16)*0.18;
+      ud.rArm.rotation.z =  2.3 + Math.sin(t*16)*0.18;
+      ud.head.rotation.z = Math.sin(t*10)*0.12;
+      break; }
+    case 2: { // happy spin with a fist pump straight up
+      g.position.y = heroBaseY + Math.abs(Math.sin(t*8))*0.18;
+      g.rotation.y = t*7;                        // full spin
+      ud.rArm.rotation.z = 3.0 + Math.sin(t*18)*0.25;  // pumping fist overhead
+      ud.lArm.rotation.z = -0.3;
+      break; }
+    case 3: { // hands on hips, confident nod
+      g.position.y = heroBaseY + Math.sin(t*4)*0.05;
+      g.rotation.y = 0.35 + Math.sin(t*4)*0.1;
+      ud.lArm.rotation.z = 1.5; ud.rArm.rotation.z = -1.5;  // hands tucked to waist
+      ud.head.rotation.x = -0.05 + Math.sin(t*8)*0.13;       // nodding
+      break; }
+    case 4: { // star jump — arms & legs spread wide
+      g.position.y = heroBaseY + Math.abs(Math.sin(t*7))*0.5;
+      g.rotation.y = 0.35;
+      ud.lArm.rotation.z = -2.7; ud.rArm.rotation.z = 2.7;
+      ud.lLeg.rotation.z = -0.3; ud.rLeg.rotation.z = 0.3;
+      ud.head.rotation.z = Math.sin(t*14)*0.1;
+      break; }
+    case -1: { // disappointed slump
+      g.position.y = heroBaseY - 0.04;
+      g.rotation.y = 0.35 + Math.sin(t*3)*0.05;
+      ud.head.rotation.x = 0.32;
+      ud.lArm.rotation.x = 0.55; ud.rArm.rotation.x = 0.55;
+      break; }
+  }
+}
+
+function playCelebrate(){ celebrate = 1.2; sadTimer = 0; burstConfetti(); heroCelebrate(); }
+function playSad(){ sadTimer = 1.0; celebrate = 0; heroSad(); }
 
 /* ============================================================
    GAME LOGIC
@@ -677,12 +763,11 @@ const G = {
 const el = id => document.getElementById(id);
 const bubbleEl = el('bubble');
 
-const CHEERS = ["Woohoo! 🎉","Perfect! ⭐","You're amazing!","Anya is so proud! 💖",
-                "Brilliant! ✨","Snow-tastic!","Yes! Keep going!","Math wizard! 🧙"];
+// These two get rebuilt for the active cast in setCast()
+let CHEERS = [];
+let IDLE = [];
 const ENCOURAGE = ["Almost! Try the next one 💪","No worries, you'll get it!",
                    "Good try! Keep learning 🌟","Mistakes help us grow!","It's okay, breathe & go!"];
-const IDLE = ["Hi! I'm Ailsey ❄️","Let's count together!","Anya loves big numbers 💖",
-              "You can do it, sis!","Multiplication is fun!"];
 
 function heartSVG(filled){
   const c = filled ? '#ff6b6b' : '#cbd9e3';
@@ -726,6 +811,28 @@ function setMode(mode){
     b.classList.toggle('sel', b.dataset.mode === mode);
   });
   el('modeHint').textContent = MODE[mode].hint;
+}
+
+function setCast(key){
+  const c = CAST[key]; if(!c) return;
+  CAST_NOW = c;
+  if(typeof placeCast === 'function' && scene) placeCast();  // rebuild 3D pair
+
+  // dynamic speech lines
+  CHEERS = ["Woohoo! 🎉","Perfect! ⭐","You're amazing!",`${c.buddy} is so proud! ${c.buddyEmoji}`,
+            "Brilliant! ✨","Snow-tastic!","Yes! Keep going!","Math wizard! 🧙"];
+  IDLE = [`Hi! I'm ${c.hero} ${c.heroEmoji}`,"Let's count together!",
+          `${c.buddy} loves big numbers ${c.buddyEmoji}`,
+          `You can do it, ${c.sibling}!`,"Multiplication is fun!"];
+
+  // dynamic on-screen text
+  document.querySelectorAll('.castbtn').forEach(b=> b.classList.toggle('sel', b.dataset.cast === key));
+  el('titleH1').innerHTML = `${c.hero.toUpperCase()}'S<br>MATH ADVENTURE`;
+  el('titleSub').innerHTML =
+    `Multiplication 1 → 20 ${c.heroEmoji}${c.buddyEmoji}<br>Learn with ${c.hero} &amp; ${c.poss} ${c.relation}, ${c.buddy}!`;
+  el('howWho').textContent = `${c.buddyEmoji} ${c.buddy}, ${c.hero}'s ${c.relation}, cheers for every right answer!`;
+  el('bubble').textContent = `Hi! I'm ${c.hero} ${c.heroEmoji} Let's practice together!`;
+  document.title = `${c.hero}'s Math Adventure ${c.heroEmoji}`;
 }
 
 const MODE = {
@@ -856,7 +963,7 @@ function startGame(){
   updateHUD(); renderLives();
   hide('levelScreen'); hide('startScreen'); hide('endScreen');
   Sound.resume();
-  say("Let's go! You've got this 💖");
+  say(`Let's go! You've got this ${CAST_NOW.buddyEmoji}`);
   loadQuestion();
 }
 
@@ -866,7 +973,7 @@ function endGame(win){
   if(win){
     Sound.win(); playCelebrate();
     el('endTitle').textContent = "YOU WIN! 🏆";
-    el('endSub').textContent = G.lives===3 ? "FLAWLESS! Anya is dancing! 💖✨" : "Great job, superstar! ⭐";
+    el('endSub').textContent = G.lives===3 ? `FLAWLESS! ${CAST_NOW.buddy} is dancing! ${CAST_NOW.buddyEmoji}✨` : "Great job, superstar! ⭐";
   } else {
     Sound.lose(); playSad();
     el('endTitle').textContent = "GAME OVER";
@@ -889,7 +996,6 @@ function bindUI(){
   document.querySelectorAll('.modebtn').forEach(b=>{
     b.onclick = ()=>{ Sound.click(); setMode(b.dataset.mode); };
   });
-
   el('selEasy').onclick = ()=>{ Sound.click(); setTables([1,2,3,4,5]); };
   el('selMed').onclick  = ()=>{ Sound.click(); setTables([1,2,3,4,5,6,7,8,9,10]); };
   el('selAll').onclick  = ()=>{ Sound.click(); setTables(Array.from({length:20},(_,i)=>i+1)); };
@@ -914,6 +1020,7 @@ function bindUI(){
 window.addEventListener('load', ()=>{
   initThree();
   buildTableGrid();
+  setCast('sisters');
   setMode('multiply');
   setTables([1,2,3,4,5]);
   renderLives();
