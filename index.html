@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Ailsey's Math Adventure ❄️</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+  :root{
+    --ice:#bfe9ff;
+    --ice-deep:#7fc7f0;
+    --snow:#f4fbff;
+    --sky-top:#8fd4ff;
+    --sky-bot:#d9f3ff;
+    --pink:#ff8fc7;
+    --pink-deep:#e85ba6;
+    --green:#7ed957;
+    --green-deep:#4faf2f;
+    --red:#ff6b6b;
+    --gold:#ffd447;
+    --ink:#2a3d52;
+    --panel:#fffdf7;
+  }
+
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; padding:0; height:100%; overflow:hidden; }
+  body{
+    font-family:'Press Start 2P', monospace;
+    background:#0b1d2e;
+    color:var(--ink);
+    user-select:none;
+    image-rendering:pixelated;
+  }
+
+  #scene{ position:fixed; inset:0; z-index:0; }
+
+  /* ---------- UI overlay ---------- */
+  #ui{ position:fixed; inset:0; z-index:2; display:flex; flex-direction:column;
+       pointer-events:none; }
+  #ui > *{ pointer-events:auto; }
+
+  /* Pixel button base */
+  .pxbtn{
+    font-family:inherit; cursor:pointer; color:#fff; border:none;
+    padding:16px 18px; font-size:13px; line-height:1.5;
+    background:var(--pink); position:relative;
+    box-shadow:inset -4px -4px 0 rgba(0,0,0,.22), inset 4px 4px 0 rgba(255,255,255,.35),
+               0 6px 0 rgba(0,0,0,.18);
+    transition:transform .05s ease, box-shadow .05s ease;
+    text-shadow:2px 2px 0 rgba(0,0,0,.25);
+  }
+  .pxbtn:active{ transform:translateY(4px);
+    box-shadow:inset -4px -4px 0 rgba(0,0,0,.22), inset 4px 4px 0 rgba(255,255,255,.35),
+               0 2px 0 rgba(0,0,0,.18); }
+  .pxbtn.green{ background:var(--green); }
+  .pxbtn.ice{ background:var(--ice-deep); }
+  .pxbtn.gold{ background:var(--gold); color:var(--ink); text-shadow:2px 2px 0 rgba(255,255,255,.4); }
+
+  /* ---------- Top HUD ---------- */
+  #hud{ display:flex; justify-content:space-between; align-items:flex-start;
+        padding:14px; gap:10px; flex-wrap:wrap; }
+  .chip{
+    background:var(--panel); border:4px solid var(--ink); color:var(--ink);
+    padding:8px 10px; font-size:11px; display:flex; align-items:center; gap:8px;
+    box-shadow:0 4px 0 rgba(0,0,0,.2);
+  }
+  .chip .big{ font-size:13px; color:var(--pink-deep); }
+  #streakChip .big{ color:var(--green-deep); }
+  #hud .right{ display:flex; gap:10px; flex-wrap:wrap; }
+
+  /* Hearts */
+  #lives{ display:flex; gap:4px; }
+  .heart{ width:18px; height:18px; image-rendering:pixelated; }
+
+  /* ---------- Center / bottom question area ---------- */
+  #bottom{ margin-top:auto; padding:0 14px 18px; display:flex;
+           flex-direction:column; align-items:center; gap:14px; }
+
+  #qcard{
+    background:var(--panel); border:5px solid var(--ink);
+    box-shadow:0 8px 0 rgba(0,0,0,.25);
+    padding:18px 26px; text-align:center; min-width:240px;
+    position:relative;
+  }
+  #qcard .tag{ font-size:9px; color:var(--pink-deep); margin-bottom:10px;
+               letter-spacing:1px; }
+  #question{ font-size:26px; color:var(--ink); text-shadow:2px 2px 0 #cfe8f7; }
+
+  #answers{ display:grid; grid-template-columns:repeat(2,1fr); gap:12px;
+            width:min(520px,94vw); }
+  .ans{ font-size:20px; padding:18px 10px; }
+  .ans.correct{ background:var(--green)!important; animation:pop .4s ease; }
+  .ans.wrong{ background:var(--red)!important; animation:shake .35s ease; }
+  .ans:disabled{ cursor:default; opacity:.95; }
+
+  /* speech bubble */
+  #bubble{
+    background:#fff; border:4px solid var(--ink); color:var(--ink);
+    font-size:11px; padding:10px 14px; max-width:320px; text-align:center;
+    position:relative; box-shadow:0 5px 0 rgba(0,0,0,.2);
+    line-height:1.6;
+  }
+  #bubble:after{ content:''; position:absolute; bottom:-14px; left:40px;
+    border-left:10px solid transparent; border-right:10px solid transparent;
+    border-top:14px solid var(--ink); }
+
+  /* ---------- Overlays (start / level select / gameover) ---------- */
+  .screen{ position:fixed; inset:0; z-index:3; display:flex; flex-direction:column;
+           align-items:center; justify-content:center; gap:22px; padding:24px;
+           text-align:center;
+           background:radial-gradient(circle at 50% 30%, rgba(11,29,46,.55), rgba(11,29,46,.85)); }
+  .screen.hidden{ display:none; }
+  .titlewrap h1{ font-size:30px; color:#fff; margin:0;
+    text-shadow:4px 4px 0 var(--pink-deep), 8px 8px 0 rgba(0,0,0,.35);
+    line-height:1.4; }
+  .titlewrap p{ color:var(--ice); font-size:11px; margin:14px 0 0; line-height:1.8; }
+  .panelbox{ background:var(--panel); border:5px solid var(--ink);
+    box-shadow:0 8px 0 rgba(0,0,0,.3); padding:22px; max-width:520px; width:100%; }
+  .panelbox h2{ font-size:15px; margin:0 0 16px; color:var(--pink-deep); }
+  .panelbox p{ font-size:10px; line-height:1.9; color:var(--ink); }
+
+  .mode-row{ display:flex; gap:10px; margin:2px 0 12px; }
+  .modebtn{ flex:1; font-family:inherit; cursor:pointer; font-size:11px; line-height:1.7;
+    padding:12px 4px; background:var(--ice); color:var(--ink); border:3px solid var(--ink);
+    box-shadow:0 4px 0 rgba(0,0,0,.2); transition:transform .05s; }
+  .modebtn.sel{ background:var(--pink); color:#fff; text-shadow:1px 1px 0 rgba(0,0,0,.25); }
+  .modebtn:active{ transform:translateY(3px); box-shadow:0 1px 0 rgba(0,0,0,.2); }
+
+  .grid-tables{ display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-top:6px; }
+  .tbl{ font-size:11px; padding:12px 0; background:var(--ice); color:var(--ink);
+        border:3px solid var(--ink); cursor:pointer; box-shadow:0 3px 0 rgba(0,0,0,.2);
+        transition:transform .05s; }
+  .tbl.sel{ background:var(--pink); color:#fff; }
+  .tbl:active{ transform:translateY(3px); box-shadow:0 0 0 rgba(0,0,0,.2); }
+
+  .row{ display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+
+  /* floating +score */
+  .floaty{ position:fixed; z-index:4; font-size:18px; color:var(--gold);
+    text-shadow:2px 2px 0 var(--ink); pointer-events:none;
+    animation:floatUp 1s ease forwards; }
+
+  @keyframes floatUp{ 0%{ transform:translateY(0); opacity:1; }
+                      100%{ transform:translateY(-70px); opacity:0; } }
+  @keyframes pop{ 0%{ transform:scale(1);} 40%{ transform:scale(1.12);} 100%{ transform:scale(1);} }
+  @keyframes shake{ 0%,100%{transform:translateX(0);} 20%{transform:translateX(-8px);}
+                    40%{transform:translateX(8px);} 60%{transform:translateX(-6px);}
+                    80%{transform:translateX(6px);} }
+  @keyframes bobble{ 0%,100%{ transform:translateY(0);} 50%{ transform:translateY(-8px);} }
+  .bobble{ animation:bobble 1.6s ease-in-out infinite; }
+
+  /* progress bar */
+  #progwrap{ width:min(520px,94vw); height:18px; background:var(--panel);
+    border:4px solid var(--ink); padding:3px; }
+  #progbar{ height:100%; width:0%; background:var(--green);
+    box-shadow:inset 0 -3px 0 rgba(0,0,0,.2); transition:width .3s ease; }
+
+  .mute-toggle{ font-size:9px; padding:8px 10px; }
+
+  @media (max-width:480px){
+    .titlewrap h1{ font-size:20px; }
+    #question{ font-size:20px; }
+    .ans{ font-size:16px; padding:14px 6px; }
+    .grid-tables{ grid-template-columns:repeat(4,1fr); }
+    .chip{ font-size:9px; }
+  }
+</style>
+</head>
+<body>
+  <div id="scene"></div>
+
+  <!-- ============ In-game UI ============ -->
+  <div id="ui">
+    <div id="hud">
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <div class="chip" id="scoreChip">SCORE <span class="big" id="score">0</span></div>
+        <div class="chip" id="streakChip">🔥 <span class="big" id="streak">0</span></div>
+      </div>
+      <div class="right">
+        <div class="chip" id="livesChip"><div id="lives"></div></div>
+        <button class="pxbtn ice mute-toggle" id="muteBtn">🔊</button>
+        <button class="pxbtn ice mute-toggle" id="quitBtn">MENU</button>
+      </div>
+    </div>
+
+    <div id="bottom">
+      <div id="progwrap"><div id="progbar"></div></div>
+      <div id="bubble">Hi! I'm Ailsey ❄️ Let's practice together!</div>
+      <div id="qcard">
+        <div class="tag" id="qtag">QUESTION 1</div>
+        <div id="question">2 × 3 = ?</div>
+      </div>
+      <div id="answers"></div>
+    </div>
+  </div>
+
+  <!-- ============ Start screen ============ -->
+  <div class="screen" id="startScreen">
+    <div class="titlewrap">
+      <h1>AILSEY'S<br>MATH ADVENTURE</h1>
+      <p>Multiplication 1 → 20 ❄️💖<br>Learn with Ailsey &amp; her little sister, Anya!</p>
+    </div>
+    <div class="row">
+      <button class="pxbtn green" id="playBtn">▶ PLAY</button>
+      <button class="pxbtn gold" id="howBtn">HOW TO PLAY</button>
+    </div>
+  </div>
+
+  <!-- ============ Level select ============ -->
+  <div class="screen hidden" id="levelScreen">
+    <div class="panelbox">
+      <h2>CHOOSE A MODE</h2>
+      <div class="mode-row" id="modeRow">
+        <button class="modebtn sel" data-mode="multiply">×<br>MULTIPLY</button>
+        <button class="modebtn" data-mode="add">+<br>ADD</button>
+        <button class="modebtn" data-mode="divide">÷<br>DIVIDE</button>
+      </div>
+      <p id="modeHint">Then pick the times-tables to practice (1–20).</p>
+      <div class="grid-tables" id="tableGrid"></div>
+      <div class="row" style="margin-top:16px;">
+        <button class="pxbtn ice" id="selEasy">1–5</button>
+        <button class="pxbtn ice" id="selMed">1–10</button>
+        <button class="pxbtn ice" id="selAll">1–20</button>
+        <button class="pxbtn ice" id="selClear">CLEAR</button>
+      </div>
+    </div>
+    <div class="row">
+      <button class="pxbtn green" id="startGameBtn">START! ▶</button>
+      <button class="pxbtn gold" id="backBtn">BACK</button>
+    </div>
+  </div>
+
+  <!-- ============ How to play ============ -->
+  <div class="screen hidden" id="howScreen">
+    <div class="panelbox">
+      <h2>HOW TO PLAY</h2>
+      <p style="text-align:left;">
+        💖 Anya, your little sister, cheers for every right answer!<br><br>
+        ✦ Pick a mode: ×, + or ÷ — then read the question.<br>
+        ✦ Tap the correct answer (4 choices).<br>
+        ✦ Build a 🔥 streak for bonus points.<br>
+        ✦ You have 3 ❤️ hearts — keep them safe!<br>
+        ✦ Finish 10 questions to win a trophy 🏆.<br><br>
+        Tip: a wrong answer shows you the right one,<br>so you always learn. You got this!
+      </p>
+    </div>
+    <button class="pxbtn green" id="howBack">GOT IT! ▶</button>
+  </div>
+
+  <!-- ============ Game over / win ============ -->
+  <div class="screen hidden" id="endScreen">
+    <div class="titlewrap"><h1 id="endTitle">WELL DONE!</h1></div>
+    <div class="panelbox">
+      <h2 id="endSub">You're a multiplication star!</h2>
+      <p id="endStats">Score: 0</p>
+    </div>
+    <div class="row">
+      <button class="pxbtn green" id="againBtn">PLAY AGAIN ▶</button>
+      <button class="pxbtn gold" id="menuBtn">MAIN MENU</button>
+    </div>
+  </div>
+
+<script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+<script>
+/* ============================================================
+   AILSEY'S MATH ADVENTURE
+   A pixel/voxel multiplication game built with Three.js
+   ============================================================ */
+
+/* ----------------- Tiny sound engine (WebAudio) -------------- */
+const Sound = (() => {
+  let ctx = null, muted = false;
+  function ac(){ if(!ctx) ctx = new (window.AudioContext||window.webkitAudioContext)(); return ctx; }
+  function tone(freq, dur, type='square', vol=0.15, when=0){
+    if(muted) return;
+    const c = ac(); const t = c.currentTime + when;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t+0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(t); o.stop(t+dur);
+  }
+  return {
+    correct(){ [[523,0],[659,.09],[784,.18],[1047,.27]].forEach(([f,w])=>tone(f,.18,'square',.13,w)); },
+    wrong(){ tone(300,.18,'sawtooth',.12,0); tone(200,.22,'sawtooth',.12,.12); },
+    win(){ [[523,0],[659,.12],[784,.24],[1047,.36],[1319,.5]].forEach(([f,w])=>tone(f,.3,'triangle',.14,w)); },
+    lose(){ [[400,0],[330,.15],[262,.3],[196,.5]].forEach(([f,w])=>tone(f,.35,'sawtooth',.12,w)); },
+    click(){ tone(660,.06,'square',.1); },
+    streak(){ tone(880,.08,'square',.12,0); tone(1175,.12,'square',.12,.08); },
+    toggle(){ muted = !muted; return muted; },
+    resume(){ try{ ac().resume(); }catch(e){} }
+  };
+})();
+
+/* ============================================================
+   THREE.JS SCENE
+   ============================================================ */
+let renderer, scene, camera, clock;
+let ailsey, anya, snowParticles, hearts3D = [];
+let anyaBaseY = 0, ailseyBaseY = 0;
+let celebrate = 0;       // celebration timer
+let sadTimer = 0;
+const sceneEl = document.getElementById('scene');
+
+const COL = {
+  skin:0xffd9b3, hair:0x1d1d27, dress:0xff7ab8, dressDark:0xe85ba6,
+  boot:0x5b3a86, eye:0x2a3d52, blush:0xff9bbd, gold:0xffd447,
+  // Anya (little sister) palette
+  dress2:0x7ec8ff, dress2Dark:0x4aa0e0, boot2:0x3a7fb5, bow:0xff8fc7,
+  snow:0xf4fbff, ice:0xbfe9ff, iceDeep:0x7fc7f0,
+  tree:0x2f8f5b, treeDark:0x1f6b40, trunk:0x6b4326
+};
+
+function boxMat(color, flat=true){
+  return new THREE.MeshLambertMaterial({ color, flatShading:flat });
+}
+// add a voxel box to a group
+function vox(group, color, w,h,d, x,y,z){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), boxMat(color));
+  m.position.set(x,y,z); m.castShadow = true; m.receiveShadow = true;
+  group.add(m); return m;
+}
+
+function initThree(){
+  renderer = new THREE.WebGLRenderer({ antialias:false, alpha:false });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.4));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.BasicShadowMap;
+  sceneEl.appendChild(renderer.domElement);
+
+  scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0xbfe9ff, 14, 34);
+
+  camera = new THREE.PerspectiveCamera(50, window.innerWidth/window.innerHeight, 0.1, 100);
+  camera.position.set(0, 4.2, 11);
+  camera.lookAt(0, 2.2, 0);
+
+  // gradient sky backdrop
+  scene.background = makeSkyTexture();
+
+  // lights
+  const amb = new THREE.HemisphereLight(0xffffff, 0xbfe9ff, 0.95);
+  scene.add(amb);
+  const sun = new THREE.DirectionalLight(0xfff4d6, 0.9);
+  sun.position.set(6, 12, 8);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.camera.left=-12; sun.shadow.camera.right=12;
+  sun.shadow.camera.top=12; sun.shadow.camera.bottom=-12;
+  scene.add(sun);
+  const fill = new THREE.DirectionalLight(0x9fd8ff, 0.35);
+  fill.position.set(-6,5,-4); scene.add(fill);
+
+  buildWorld();
+  ailsey = buildAilsey(); ailsey.position.set(-2.1, 0, 0); ailseyBaseY = 0;
+  ailsey.rotation.y = 0.35; scene.add(ailsey);
+
+  anya = buildAnya(); anya.position.set(2.1, 0, 0.3); anyaBaseY = 0;
+  anya.rotation.y = -0.4; scene.add(anya);
+
+  buildSnow();
+  build3DHearts();
+
+  clock = new THREE.Clock();
+  window.addEventListener('resize', onResize);
+  animate();
+}
+
+function makeSkyTexture(){
+  const c = document.createElement('canvas'); c.width=8; c.height=256;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0,0,0,256);
+  grad.addColorStop(0,'#8fd4ff'); grad.addColorStop(0.55,'#bfe9ff'); grad.addColorStop(1,'#eafaff');
+  g.fillStyle = grad; g.fillRect(0,0,8,256);
+  const t = new THREE.CanvasTexture(c); return t;
+}
+
+function buildWorld(){
+  // snowy ground
+  const ground = new THREE.Mesh(new THREE.BoxGeometry(60,2,60), boxMat(COL.snow));
+  ground.position.y = -1; ground.receiveShadow = true; scene.add(ground);
+
+  // ice platform under characters
+  const plat = new THREE.Mesh(new THREE.CylinderGeometry(6,6.4,0.6,8), boxMat(COL.ice));
+  plat.position.y = 0.0; plat.receiveShadow = true; scene.add(plat);
+  const plat2 = new THREE.Mesh(new THREE.CylinderGeometry(5,5,0.5,8), boxMat(0xe3f6ff));
+  plat2.position.y = 0.18; plat2.receiveShadow = true; scene.add(plat2);
+
+  // pine trees
+  const treeSpots = [[-9,-3],[9,-4],[-12,2],[12,1],[-7,-8],[7,-9],[0,-12]];
+  treeSpots.forEach(([x,z])=> scene.add(makeTree(x,z)) );
+
+  // snow mounds
+  for(let i=0;i<10;i++){
+    const r = 2+Math.random()*2;
+    const mound = new THREE.Mesh(new THREE.SphereGeometry(r,6,5), boxMat(COL.snow));
+    mound.position.set((Math.random()-0.5)*40, -1.2, -6-Math.random()*16);
+    mound.scale.y = 0.4; mound.receiveShadow=true; scene.add(mound);
+  }
+
+  // floating ice crystals (decor)
+  for(let i=0;i<5;i++){
+    const cry = new THREE.Mesh(new THREE.OctahedronGeometry(0.4),
+      new THREE.MeshLambertMaterial({color:0xaee6ff, transparent:true, opacity:.7}));
+    cry.position.set((Math.random()-0.5)*16, 4+Math.random()*3, -3-Math.random()*6);
+    cry.userData.spin = Math.random()*0.02+0.01;
+    cry.userData.float = Math.random()*Math.PI*2;
+    scene.add(cry); decoCrystals.push(cry);
+  }
+}
+const decoCrystals = [];
+
+function makeTree(x,z){
+  const g = new THREE.Group();
+  vox(g, COL.trunk, 0.5,1.2,0.5, 0,0.6,0);
+  const cone1 = new THREE.Mesh(new THREE.ConeGeometry(1.6,1.8,5), boxMat(COL.treeDark));
+  cone1.position.y = 1.8; cone1.castShadow=true; g.add(cone1);
+  const cone2 = new THREE.Mesh(new THREE.ConeGeometry(1.3,1.6,5), boxMat(COL.tree));
+  cone2.position.y = 2.7; cone2.castShadow=true; g.add(cone2);
+  const cone3 = new THREE.Mesh(new THREE.ConeGeometry(0.9,1.3,5), boxMat(COL.tree));
+  cone3.position.y = 3.6; cone3.castShadow=true; g.add(cone3);
+  // snow caps
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.95,0.5,5), boxMat(0xffffff));
+  cap.position.y = 4.1; g.add(cap);
+  g.position.set(x,0,z);
+  g.scale.setScalar(0.9+Math.random()*0.3);
+  return g;
+}
+
+/* ----------------- Ailsey (voxel girl) -------------------- */
+function buildAilsey(){
+  const g = new THREE.Group();
+  const body = new THREE.Group(); g.add(body); g.userData.body = body;
+
+  // legs
+  const lLeg = vox(body, COL.boot, 0.34,0.7,0.34, -0.22,0.35,0);
+  const rLeg = vox(body, COL.boot, 0.34,0.7,0.34,  0.22,0.35,0);
+  g.userData.lLeg=lLeg; g.userData.rLeg=rLeg;
+
+  // dress (torso)
+  vox(body, COL.dress, 1.0,0.9,0.6, 0,1.15,0);
+  vox(body, COL.dressDark, 1.15,0.25,0.66, 0,0.75,0); // dress hem
+  // arms
+  const lArm = vox(body, COL.dress, 0.28,0.8,0.3, -0.62,1.2,0);
+  const rArm = vox(body, COL.dress, 0.28,0.8,0.3,  0.62,1.2,0);
+  vox(body, COL.skin, 0.28,0.2,0.3, -0.62,0.82,0); // hands
+  vox(body, COL.skin, 0.28,0.2,0.3,  0.62,0.82,0);
+  g.userData.lArm=lArm; g.userData.rArm=rArm;
+
+  // head
+  const head = new THREE.Group(); head.position.set(0,2.15,0); body.add(head);
+  g.userData.head = head;
+  vox(head, COL.skin, 0.9,0.85,0.8, 0,0,0);
+  // hair back (long black)
+  vox(head, COL.hair, 1.02,0.98,0.92, 0,0.06,-0.06);
+  // re-add face skin in front
+  vox(head, COL.skin, 0.82,0.78,0.05, 0,0,0.43);
+  // hair fringe
+  vox(head, COL.hair, 0.94,0.26,0.12, 0,0.34,0.42);
+  // long hair flowing down the back & sides
+  vox(head, COL.hair, 0.78,1.5,0.22, 0,-0.78,-0.42);   // back length
+  vox(head, COL.hair, 0.24,1.45,0.42, -0.5,-0.72,-0.05); // left strand
+  vox(head, COL.hair, 0.24,1.45,0.42,  0.5,-0.72,-0.05); // right strand
+  vox(head, COL.hair, 0.78,0.3,0.36, 0,-1.42,-0.18);   // hair tips
+  // eyes
+  vox(head, COL.eye, 0.12,0.16,0.05, -0.2,0.02,0.44);
+  vox(head, COL.eye, 0.12,0.16,0.05,  0.2,0.02,0.44);
+  // blush
+  vox(head, COL.blush, 0.16,0.1,0.05, -0.32,-0.16,0.43);
+  vox(head, COL.blush, 0.16,0.1,0.05,  0.32,-0.16,0.43);
+  // smile
+  vox(head, COL.dressDark, 0.22,0.06,0.05, 0,-0.22,0.44);
+  // little crown
+  vox(head, COL.gold ?? 0xffd447, 0.7,0.12,0.12, 0,0.52,0.2);
+
+  g.scale.setScalar(1.05);
+  return g;
+}
+
+/* ----------------- Anya (little sister, voxel girl) -------- */
+function buildAnya(){
+  const g = new THREE.Group();
+  const body = new THREE.Group(); g.add(body); g.userData.body = body;
+
+  // legs
+  const lLeg = vox(body, COL.boot2, 0.34,0.65,0.34, -0.22,0.33,0);
+  const rLeg = vox(body, COL.boot2, 0.34,0.65,0.34,  0.22,0.33,0);
+  g.userData.lLeg=lLeg; g.userData.rLeg=rLeg;
+
+  // dress (torso)
+  vox(body, COL.dress2, 1.0,0.85,0.6, 0,1.1,0);
+  vox(body, COL.dress2Dark, 1.15,0.24,0.66, 0,0.72,0); // hem
+  // arms
+  const lArm = vox(body, COL.dress2, 0.28,0.75,0.3, -0.62,1.15,0);
+  const rArm = vox(body, COL.dress2, 0.28,0.75,0.3,  0.62,1.15,0);
+  vox(body, COL.skin, 0.28,0.2,0.3, -0.62,0.8,0); // hands
+  vox(body, COL.skin, 0.28,0.2,0.3,  0.62,0.8,0);
+  g.userData.lArm=lArm; g.userData.rArm=rArm;
+
+  // head
+  const head = new THREE.Group(); head.position.set(0,2.05,0); body.add(head);
+  g.userData.head = head;
+  vox(head, COL.skin, 0.9,0.85,0.8, 0,0,0);
+  // bob hair: rounded helmet shape
+  vox(head, COL.hair, 1.02,0.7,0.92, 0,0.22,-0.04);   // crown/back
+  vox(head, COL.skin, 0.82,0.78,0.05, 0,0,0.43);       // face
+  vox(head, COL.hair, 0.96,0.24,0.14, 0,0.3,0.42);     // fringe
+  // short bob sides framing the face (chin length)
+  vox(head, COL.hair, 0.2,0.62,0.86, -0.5,-0.16,-0.02);
+  vox(head, COL.hair, 0.2,0.62,0.86,  0.5,-0.16,-0.02);
+  vox(head, COL.hair, 0.86,0.22,0.5, 0,-0.34,-0.3);    // back hem of bob
+  // little pink bow
+  vox(head, COL.bow, 0.5,0.18,0.16, 0,0.46,0.32);
+  vox(head, COL.dressDark, 0.12,0.12,0.18, 0,0.46,0.34);
+  // eyes
+  vox(head, COL.eye, 0.12,0.16,0.05, -0.2,0.0,0.44);
+  vox(head, COL.eye, 0.12,0.16,0.05,  0.2,0.0,0.44);
+  vox(head, 0xffffff, 0.04,0.05,0.02, -0.17,0.05,0.47);
+  vox(head, 0xffffff, 0.04,0.05,0.02,  0.23,0.05,0.47);
+  // blush
+  vox(head, COL.blush, 0.16,0.1,0.05, -0.32,-0.18,0.43);
+  vox(head, COL.blush, 0.16,0.1,0.05,  0.32,-0.18,0.43);
+  // smile
+  vox(head, COL.dressDark, 0.2,0.06,0.05, 0,-0.24,0.44);
+
+  g.scale.setScalar(0.82); // little sister — smaller
+  return g;
+}
+
+/* ----------------- Snow particles -------------------------- */
+function buildSnow(){
+  const N = 380;
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(N*3);
+  const vel = [];
+  for(let i=0;i<N;i++){
+    pos[i*3]   = (Math.random()-0.5)*40;
+    pos[i*3+1] = Math.random()*22;
+    pos[i*3+2] = (Math.random()-0.5)*30 - 2;
+    vel.push({ y: 0.8+Math.random()*1.4, x:(Math.random()-0.5)*0.4, p:Math.random()*Math.PI*2 });
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  const mat = new THREE.PointsMaterial({ color:0xffffff, size:0.18, transparent:true, opacity:.9, depthWrite:false });
+  snowParticles = new THREE.Points(geo, mat);
+  snowParticles.userData.vel = vel;
+  scene.add(snowParticles);
+}
+
+/* ----------------- 3D hearts above (lives) ----------------- */
+function build3DHearts(){ /* hearts shown in HUD as pixel art instead */ }
+
+/* ----------------- Confetti burst (3D) --------------------- */
+let confetti = [];
+function burstConfetti(){
+  const colors = [0xff8fc7,0xffd447,0x7ed957,0x64d2ff,0xff6b6b];
+  for(let i=0;i<60;i++){
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.18,0.18,0.18),
+      boxMat(colors[i%colors.length]));
+    m.position.set(0, 3.2, 1);
+    const a = Math.random()*Math.PI*2, sp = 2+Math.random()*4;
+    m.userData.v = new THREE.Vector3(Math.cos(a)*sp*0.4, 4+Math.random()*3, Math.sin(a)*sp*0.3);
+    m.userData.life = 1.4;
+    m.userData.rot = new THREE.Vector3(Math.random()*0.4,Math.random()*0.4,Math.random()*0.4);
+    scene.add(m); confetti.push(m);
+  }
+}
+
+/* ----------------- Animation loop -------------------------- */
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.getElapsedTime();
+
+  // gentle idle bob
+  if(ailsey){
+    ailsey.position.y = ailseyBaseY + Math.sin(t*1.5)*0.06;
+    ailsey.userData.head.rotation.z = Math.sin(t*0.8)*0.05;
+  }
+
+  if(anya){
+    const base = 0.82;
+    if(celebrate > 0){
+      celebrate -= dt;
+      // jumping celebration
+      const jp = Math.abs(Math.sin(t*10))*0.7;
+      anya.position.y = anyaBaseY + jp;
+      anya.rotation.y = -0.4 + Math.sin(t*12)*0.25;
+      anya.userData.head.rotation.x = Math.sin(t*12)*0.2;
+      anya.userData.lArm.rotation.x = -2.4; // arms up
+      anya.userData.rArm.rotation.x = -2.4;
+      anya.scale.set(base, base*(1.0+Math.sin(t*20)*0.05), base);
+    } else if(sadTimer > 0){
+      sadTimer -= dt;
+      anya.position.y = anyaBaseY;
+      anya.userData.head.rotation.x = 0.25; // look down
+      anya.rotation.y = -0.4 + Math.sin(t*3)*0.04;
+      anya.userData.lArm.rotation.x = 0;
+      anya.userData.rArm.rotation.x = 0;
+      anya.scale.setScalar(base);
+    } else {
+      anya.position.y = anyaBaseY + Math.sin(t*1.8+1)*0.05;
+      anya.userData.head.rotation.x = Math.sin(t*0.7)*0.05;
+      anya.rotation.y = -0.4;
+      anya.userData.lArm.rotation.x = Math.sin(t*1.5)*0.1;
+      anya.userData.rArm.rotation.x = -Math.sin(t*1.5)*0.1;
+      anya.scale.setScalar(base);
+    }
+  }
+
+  // snow fall
+  if(snowParticles){
+    const p = snowParticles.geometry.attributes.position;
+    const vel = snowParticles.userData.vel;
+    for(let i=0;i<vel.length;i++){
+      p.array[i*3+1] -= vel[i].y*dt;
+      p.array[i*3]   += Math.sin(t+vel[i].p)*0.4*dt;
+      if(p.array[i*3+1] < -1){ p.array[i*3+1] = 20; }
+    }
+    p.needsUpdate = true;
+  }
+
+  // crystals
+  decoCrystals.forEach(c=>{
+    c.rotation.y += c.userData.spin;
+    c.position.y += Math.sin(t+c.userData.float)*0.003;
+  });
+
+  // confetti physics
+  if(confetti.length){
+    for(let i=confetti.length-1;i>=0;i--){
+      const c = confetti[i];
+      c.userData.life -= dt;
+      c.userData.v.y -= 9*dt;
+      c.position.addScaledVector(c.userData.v, dt);
+      c.rotation.x += c.userData.rot.x; c.rotation.y += c.userData.rot.y;
+      if(c.userData.life <= 0){ scene.remove(c); confetti.splice(i,1); }
+    }
+  }
+
+  // subtle camera sway
+  camera.position.x = Math.sin(t*0.3)*0.4;
+  camera.lookAt(0,2.0,0);
+
+  renderer.render(scene, camera);
+}
+
+function onResize(){
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+function playCelebrate(){ celebrate = 1.2; sadTimer = 0; burstConfetti(); }
+function playSad(){ sadTimer = 1.0; celebrate = 0; }
+
+/* ============================================================
+   GAME LOGIC
+   ============================================================ */
+const G = {
+  mode: 'multiply',             // 'multiply' | 'add' | 'divide'
+  selected: new Set(),          // chosen focus numbers
+  lastKey: '',                  // avoid immediate repeats
+  qIndex: 0,
+  total: 10,
+  score: 0,
+  streak: 0,
+  bestStreak: 0,
+  lives: 3,
+  current: null,                // {a,b,answer,options}
+  locked: false,
+};
+
+const el = id => document.getElementById(id);
+const bubbleEl = el('bubble');
+
+const CHEERS = ["Woohoo! 🎉","Perfect! ⭐","You're amazing!","Anya is so proud! 💖",
+                "Brilliant! ✨","Snow-tastic!","Yes! Keep going!","Math wizard! 🧙"];
+const ENCOURAGE = ["Almost! Try the next one 💪","No worries, you'll get it!",
+                   "Good try! Keep learning 🌟","Mistakes help us grow!","It's okay, breathe & go!"];
+const IDLE = ["Hi! I'm Ailsey ❄️","Let's count together!","Anya loves big numbers 💖",
+              "You can do it, sis!","Multiplication is fun!"];
+
+function heartSVG(filled){
+  const c = filled ? '#ff6b6b' : '#cbd9e3';
+  return `<svg class="heart" viewBox="0 0 7 7" shape-rendering="crispEdges">
+    <rect x="1" y="1" width="1" height="1" fill="${c}"/><rect x="2" y="0" width="1" height="1" fill="${c}"/>
+    <rect x="4" y="0" width="1" height="1" fill="${c}"/><rect x="5" y="1" width="1" height="1" fill="${c}"/>
+    <rect x="0" y="1" width="1" height="2" fill="${c}"/><rect x="6" y="1" width="1" height="2" fill="${c}"/>
+    <rect x="1" y="2" width="5" height="1" fill="${c}"/><rect x="1" y="3" width="5" height="1" fill="${c}"/>
+    <rect x="2" y="4" width="3" height="1" fill="${c}"/><rect x="3" y="5" width="1" height="1" fill="${c}"/>
+  </svg>`;
+}
+function renderLives(){
+  let h='';
+  for(let i=0;i<3;i++) h += heartSVG(i < G.lives);
+  el('lives').innerHTML = h;
+}
+
+function say(msg){ bubbleEl.textContent = msg; }
+
+function buildTableGrid(){
+  const grid = el('tableGrid'); grid.innerHTML='';
+  for(let n=1;n<=20;n++){
+    const b = document.createElement('div');
+    b.className='tbl'; b.textContent=n; b.dataset.n=n;
+    b.onclick = ()=>{ Sound.click();
+      if(G.selected.has(n)){ G.selected.delete(n); b.classList.remove('sel'); }
+      else { G.selected.add(n); b.classList.add('sel'); }
+    };
+    grid.appendChild(b);
+  }
+}
+function setTables(list){
+  G.selected = new Set(list);
+  document.querySelectorAll('.tbl').forEach(b=>{
+    b.classList.toggle('sel', G.selected.has(+b.dataset.n));
+  });
+}
+function setMode(mode){
+  G.mode = mode;
+  document.querySelectorAll('.modebtn').forEach(b=>{
+    b.classList.toggle('sel', b.dataset.mode === mode);
+  });
+  el('modeHint').textContent = MODE[mode].hint;
+}
+
+const MODE = {
+  multiply: { op:'×', hint:'Then pick the times-tables to practice (1–20).' },
+  add:      { op:'+', hint:'Then pick the numbers to add with (1–20).' },
+  divide:   { op:'÷', hint:'Then pick the division tables to practice (1–20).' },
+};
+
+// Build one question for the current mode. Returns {a, b, op, answer}.
+function makeQuestion(){
+  const focus = G.selected.size ? [...G.selected] : [1,2,3,4,5];
+  const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+  let q, key, guard=0;
+  do {
+    const n = pick(focus);
+    if(G.mode === 'add'){
+      const b = 1 + Math.floor(Math.random()*20);
+      q = { a:n, b, op:'+', answer:n+b };
+    } else if(G.mode === 'divide'){
+      const quot = 1 + Math.floor(Math.random()*12);   // whole-number answer
+      q = { a:n*quot, b:n, op:'÷', answer:quot };       // (n×quot) ÷ n = quot
+    } else {
+      const b = 1 + Math.floor(Math.random()*12);
+      q = { a:n, b, op:'×', answer:n*b };
+    }
+    key = `${q.a}_${q.b}`;
+  } while(key === G.lastKey && guard++ < 8);
+  G.lastKey = key;
+  return q;
+}
+
+function genOptions(answer){
+  const opts = new Set([answer]);
+  let guard=0;
+  while(opts.size < 4 && guard++ < 50){
+    let d = answer + (Math.floor(Math.random()*9)-4);
+    if(Math.random()<0.4) d = answer + (Math.random()<0.5? -1:1)*(Math.ceil(Math.random()*3));
+    if(d>0 && d!==answer) opts.add(d);
+  }
+  while(opts.size<4){ opts.add(answer + opts.size); }
+  const arr = [...opts];
+  for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; }
+  return arr;
+}
+
+function loadQuestion(){
+  G.locked = false;
+  const q = makeQuestion();
+  G.current = { a:q.a, b:q.b, op:q.op, answer:q.answer, options:genOptions(q.answer) };
+
+  el('qtag').textContent = `QUESTION ${G.qIndex+1} / ${G.total}`;
+  el('question').textContent = `${q.a} ${q.op} ${q.b} = ?`;
+  el('progbar').style.width = `${(G.qIndex/G.total)*100}%`;
+
+  const wrap = el('answers'); wrap.innerHTML='';
+  G.current.options.forEach(val=>{
+    const btn = document.createElement('button');
+    btn.className='pxbtn ans ice'; btn.textContent=val;
+    btn.onclick = (e)=> answerClick(val, btn, e);
+    wrap.appendChild(btn);
+  });
+  if(Math.random()<0.5) say(IDLE[Math.floor(Math.random()*IDLE.length)]);
+}
+
+function floaty(text, x, y, color){
+  const f = document.createElement('div');
+  f.className='floaty'; f.textContent=text;
+  if(color) f.style.color=color;
+  f.style.left = x+'px'; f.style.top = y+'px';
+  document.body.appendChild(f);
+  setTimeout(()=>f.remove(), 1000);
+}
+
+function answerClick(val, btn, e){
+  if(G.locked) return;
+  G.locked = true;
+  Sound.resume();
+  const correct = val === G.current.answer;
+  const buttons = [...document.querySelectorAll('.ans')];
+  buttons.forEach(b=> b.disabled = true);
+
+  if(correct){
+    btn.classList.add('correct');
+    const gained = 10 + G.streak*2;
+    G.score += gained;
+    G.streak++; G.bestStreak = Math.max(G.bestStreak, G.streak);
+    Sound.correct();
+    if(G.streak>=3){ Sound.streak(); }
+    playCelebrate();
+    const r = btn.getBoundingClientRect();
+    floaty(`+${gained}`, r.left + r.width/2 - 20, r.top - 10, '#ffd447');
+    say(CHEERS[Math.floor(Math.random()*CHEERS.length)] + (G.streak>=3?` 🔥${G.streak} streak!`:''));
+  } else {
+    btn.classList.add('wrong');
+    // reveal correct
+    buttons.forEach(b=>{ if(+b.textContent === G.current.answer) b.classList.add('correct'); });
+    G.streak = 0;
+    G.lives--;
+    renderLives();
+    Sound.wrong();
+    playSad();
+    say(`${G.current.a} ${G.current.op} ${G.current.b} = ${G.current.answer}. ` +
+        ENCOURAGE[Math.floor(Math.random()*ENCOURAGE.length)]);
+  }
+  updateHUD();
+
+  setTimeout(()=>{
+    if(G.lives <= 0){ endGame(false); return; }
+    G.qIndex++;
+    if(G.qIndex >= G.total){ endGame(true); return; }
+    loadQuestion();
+  }, correct ? 950 : 1700);
+}
+
+function updateHUD(){
+  el('score').textContent = G.score;
+  el('streak').textContent = G.streak;
+}
+
+/* ----------------- Screen flow ----------------------------- */
+function show(id){ el(id).classList.remove('hidden'); }
+function hide(id){ el(id).classList.add('hidden'); }
+
+function startGame(){
+  if(G.selected.size === 0){ setTables([1,2,3,4,5]); }
+  G.score=0; G.streak=0; G.bestStreak=0; G.lives=3; G.qIndex=0;
+  G.total = 10; G.lastKey = '';
+  updateHUD(); renderLives();
+  hide('levelScreen'); hide('startScreen'); hide('endScreen');
+  Sound.resume();
+  say("Let's go! You've got this 💖");
+  loadQuestion();
+}
+
+function endGame(win){
+  el('progbar').style.width = '100%';
+  const acc = G.total ? Math.round(((G.total - (3-G.lives)) / G.total)*100) : 0;
+  if(win){
+    Sound.win(); playCelebrate();
+    el('endTitle').textContent = "YOU WIN! 🏆";
+    el('endSub').textContent = G.lives===3 ? "FLAWLESS! Anya is dancing! 💖✨" : "Great job, superstar! ⭐";
+  } else {
+    Sound.lose(); playSad();
+    el('endTitle').textContent = "GAME OVER";
+    el('endSub').textContent = "So close! Try again — you're improving! 💪";
+  }
+  el('endStats').innerHTML =
+    `Score: ${G.score}<br>Best streak: 🔥 ${G.bestStreak}<br>Hearts left: ${'❤️'.repeat(Math.max(0,G.lives))||'—'}`;
+  setTimeout(()=> show('endScreen'), 700);
+}
+
+/* ----------------- Wire up buttons ------------------------- */
+function bindUI(){
+  el('playBtn').onclick = ()=>{ Sound.resume(); Sound.click(); hide('startScreen'); show('levelScreen'); };
+  el('howBtn').onclick = ()=>{ Sound.click(); hide('startScreen'); show('howScreen'); };
+  el('howBack').onclick = ()=>{ Sound.click(); hide('howScreen'); show('startScreen'); };
+  el('backBtn').onclick = ()=>{ Sound.click(); hide('levelScreen'); show('startScreen'); };
+  el('startGameBtn').onclick = ()=>{ Sound.click(); startGame(); };
+  el('startBtnAlias');
+
+  document.querySelectorAll('.modebtn').forEach(b=>{
+    b.onclick = ()=>{ Sound.click(); setMode(b.dataset.mode); };
+  });
+
+  el('selEasy').onclick = ()=>{ Sound.click(); setTables([1,2,3,4,5]); };
+  el('selMed').onclick  = ()=>{ Sound.click(); setTables([1,2,3,4,5,6,7,8,9,10]); };
+  el('selAll').onclick  = ()=>{ Sound.click(); setTables(Array.from({length:20},(_,i)=>i+1)); };
+  el('selClear').onclick= ()=>{ Sound.click(); setTables([]); };
+
+  el('againBtn').onclick = ()=>{ Sound.click(); startGame(); };
+  el('menuBtn').onclick = ()=>{ Sound.click(); hide('endScreen'); show('startScreen'); };
+  el('quitBtn').onclick = ()=>{ Sound.click(); show('startScreen'); };
+
+  el('muteBtn').onclick = ()=>{ const m = Sound.toggle(); el('muteBtn').textContent = m?'🔇':'🔊'; };
+
+  // keyboard 1-4
+  window.addEventListener('keydown', e=>{
+    if(['1','2','3','4'].includes(e.key)){
+      const btns = document.querySelectorAll('.ans');
+      const b = btns[+e.key-1]; if(b && !b.disabled) b.click();
+    }
+  });
+}
+
+/* ----------------- Boot ------------------------------------ */
+window.addEventListener('load', ()=>{
+  initThree();
+  buildTableGrid();
+  setMode('multiply');
+  setTables([1,2,3,4,5]);
+  renderLives();
+  bindUI();
+});
+</script>
+</body>
+</html>
