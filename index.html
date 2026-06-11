@@ -95,6 +95,9 @@
   #qcard .tag{ font-size:9px; color:var(--pink-deep); margin-bottom:10px;
                letter-spacing:1px; }
   #question{ font-size:26px; color:var(--ink); text-shadow:2px 2px 0 #cfe8f7; }
+  .kana{ font-size:64px; line-height:1; }
+  .kanaword{ font-size:44px; line-height:1.1; letter-spacing:3px; }
+  .qlabel{ font-size:10px; color:var(--pink-deep); margin-bottom:8px; }
 
   #answers{ display:grid; grid-template-columns:repeat(2,1fr); gap:12px;
             width:min(520px,94vw); }
@@ -133,8 +136,8 @@
   #seasonChip .big{ color:var(--ice-deep); }
   .panelbox p{ font-size:10px; line-height:1.9; color:var(--ink); }
 
-  .mode-row{ display:flex; gap:10px; margin:2px 0 12px; }
-  .modebtn{ flex:1; font-family:inherit; cursor:pointer; font-size:11px; line-height:1.7;
+  .mode-row{ display:flex; flex-wrap:wrap; gap:8px; margin:2px 0 12px; }
+  .modebtn{ flex:1 1 78px; font-family:inherit; cursor:pointer; font-size:11px; line-height:1.7;
     padding:12px 4px; background:var(--ice); color:var(--ink); border:3px solid var(--ink);
     box-shadow:0 4px 0 rgba(0,0,0,.2); transition:transform .05s; }
   .modebtn.sel{ background:var(--pink); color:#fff; text-shadow:1px 1px 0 rgba(0,0,0,.25); }
@@ -235,14 +238,18 @@
         <button class="modebtn sel" data-mode="multiply">×<br>MULTIPLY</button>
         <button class="modebtn" data-mode="add">+<br>ADD</button>
         <button class="modebtn" data-mode="divide">÷<br>DIVIDE</button>
+        <button class="modebtn" data-mode="hiragana">あ<br>HIRAGANA</button>
+        <button class="modebtn" data-mode="katakana">ア<br>KATAKANA</button>
       </div>
       <p id="modeHint">Then pick the times-tables to practice (1–20).</p>
-      <div class="grid-tables" id="tableGrid"></div>
-      <div class="row" style="margin-top:16px;">
-        <button class="pxbtn ice" id="selEasy">1–5</button>
-        <button class="pxbtn ice" id="selMed">1–10</button>
-        <button class="pxbtn ice" id="selAll">1–20</button>
-        <button class="pxbtn ice" id="selClear">CLEAR</button>
+      <div id="tableSection">
+        <div class="grid-tables" id="tableGrid"></div>
+        <div class="row" style="margin-top:16px;">
+          <button class="pxbtn ice" id="selEasy">1–5</button>
+          <button class="pxbtn ice" id="selMed">1–10</button>
+          <button class="pxbtn ice" id="selAll">1–20</button>
+          <button class="pxbtn ice" id="selClear">CLEAR</button>
+        </div>
       </div>
     </div>
     <div class="row">
@@ -257,7 +264,8 @@
       <h2>HOW TO PLAY</h2>
       <p style="text-align:left;">
         <span id="howWho">💖 Anya, your little sister, cheers for every right answer!</span><br><br>
-        ✦ Pick a mode: ×, + or ÷ — then read the question.<br>
+        ✦ Pick a mode: ×, +, ÷, or あ / ア to read kana.<br>
+        ✦ For kana, listen 🔊 then tap the correct sound.<br>
         ✦ Tap the correct answer (4 choices).<br>
         ✦ Build a 🔥 streak for bonus points.<br>
         ✦ You have 3 ❤️ hearts — keep them safe!<br>
@@ -1050,11 +1058,25 @@ function setTables(list){
   });
 }
 function setMode(mode){
+  if(!MODE[mode]) mode = 'multiply';
   G.mode = mode;
   document.querySelectorAll('.modebtn').forEach(b=>{
     b.classList.toggle('sel', b.dataset.mode === mode);
   });
   el('modeHint').textContent = MODE[mode].hint;
+  el('tableSection').style.display = MODE[mode].kana ? 'none' : '';
+}
+
+/* ----------------- Japanese speech (read kana aloud) ------- */
+let speechOn = true;
+function speak(text, lang='ja-JP'){
+  if(!speechOn || !text || !('speechSynthesis' in window)) return;
+  try{
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang; u.rate = 0.85; u.pitch = 1.1;
+    window.speechSynthesis.speak(u);
+  }catch(e){}
 }
 
 function setCast(key){
@@ -1073,7 +1095,7 @@ function setCast(key){
   document.querySelectorAll('.castbtn').forEach(b=> b.classList.toggle('sel', b.dataset.cast === key));
   el('titleH1').innerHTML = `${c.hero.toUpperCase()}'S<br>MATH ADVENTURE`;
   el('titleSub').innerHTML =
-    `Multiplication 1 → 20 ${c.heroEmoji}${c.buddyEmoji}<br>Learn with ${c.hero} &amp; ${c.poss} ${c.relation}, ${c.buddy}!`;
+    `Math · ひらがな · カタカナ ${c.heroEmoji}${c.buddyEmoji}<br>Learn with ${c.hero} &amp; ${c.poss} ${c.relation}, ${c.buddy}!`;
   el('howWho').textContent = `${c.buddyEmoji} ${c.buddy}, ${c.hero}'s ${c.relation}, cheers for every right answer!`;
   el('bubble').textContent = `Hi! I'm ${c.hero} ${c.heroEmoji} Let's practice together!`;
   document.title = `${c.hero}'s Math Adventure ${c.heroEmoji}`;
@@ -1083,43 +1105,123 @@ const MODE = {
   multiply: { op:'×', hint:'Then pick the times-tables to practice (1–20).' },
   add:      { op:'+', hint:'Then pick the numbers to add with (1–20).' },
   divide:   { op:'÷', hint:'Then pick the division tables to practice (1–20).' },
+  hiragana: { kana:true, hint:'Read the ひらがな and tap the correct sound!' },
+  katakana: { kana:true, hint:'Read the カタカナ and tap the correct sound!' },
 };
 
-// Build one question for the current mode. Returns {a, b, op, answer}.
+/* ----------------- Japanese (N5) content banks ------------- */
+const KANA = {
+  hiragana: {
+    'あ':'a','い':'i','う':'u','え':'e','お':'o',
+    'か':'ka','き':'ki','く':'ku','け':'ke','こ':'ko',
+    'さ':'sa','し':'shi','す':'su','せ':'se','そ':'so',
+    'た':'ta','ち':'chi','つ':'tsu','て':'te','と':'to',
+    'な':'na','に':'ni','ぬ':'nu','ね':'ne','の':'no',
+    'は':'ha','ひ':'hi','ふ':'fu','へ':'he','ほ':'ho',
+    'ま':'ma','み':'mi','む':'mu','め':'me','も':'mo',
+    'や':'ya','ゆ':'yu','よ':'yo',
+    'ら':'ra','り':'ri','る':'ru','れ':'re','ろ':'ro',
+    'わ':'wa','を':'wo','ん':'n',
+  },
+  katakana: {
+    'ア':'a','イ':'i','ウ':'u','エ':'e','オ':'o',
+    'カ':'ka','キ':'ki','ク':'ku','ケ':'ke','コ':'ko',
+    'サ':'sa','シ':'shi','ス':'su','セ':'se','ソ':'so',
+    'タ':'ta','チ':'chi','ツ':'tsu','テ':'te','ト':'to',
+    'ナ':'na','ニ':'ni','ヌ':'nu','ネ':'ne','ノ':'no',
+    'ハ':'ha','ヒ':'hi','フ':'fu','ヘ':'he','ホ':'ho',
+    'マ':'ma','ミ':'mi','ム':'mu','メ':'me','モ':'mo',
+    'ヤ':'ya','ユ':'yu','ヨ':'yo',
+    'ラ':'ra','リ':'ri','ル':'ru','レ':'re','ロ':'ro',
+    'ワ':'wa','ヲ':'wo','ン':'n',
+  },
+};
+// [word, romaji, meaning]  (basic N5 vocabulary)
+const KANA_WORDS = {
+  hiragana: [
+    ['ねこ','neko','cat'],['いぬ','inu','dog'],['みず','mizu','water'],['ほん','hon','book'],
+    ['やま','yama','mountain'],['かわ','kawa','river'],['さかな','sakana','fish'],['とり','tori','bird'],
+    ['いえ','ie','house'],['くるま','kuruma','car'],['あさ','asa','morning'],['よる','yoru','night'],
+    ['はな','hana','flower'],['て','te','hand'],['め','me','eye'],['みみ','mimi','ear'],
+    ['たべる','taberu','to eat'],['のむ','nomu','to drink'],['いく','iku','to go'],['みる','miru','to see'],
+  ],
+  katakana: [
+    ['テレビ','terebi','TV'],['カメラ','kamera','camera'],['ペン','pen','pen'],['パン','pan','bread'],
+    ['バス','basu','bus'],['ドア','doa','door'],['ホテル','hoteru','hotel'],['テスト','tesuto','test'],
+    ['ラジオ','rajio','radio'],['ナイフ','naifu','knife'],['スプーン','supuun','spoon'],['ノート','nooto','notebook'],
+    ['コーヒー','koohii','coffee'],['タクシー','takushii','taxi'],['ミルク','miruku','milk'],['ケーキ','keeki','cake'],
+  ],
+};
+
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+function shuffle(arr){ const a=arr.slice();
+  for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+// Build one question for the current mode.
+// Returns { promptHTML, options:[{disp,ok}], reveal, key, speak? }
 function makeQuestion(){
-  const focus = G.selected.size ? [...G.selected] : [1,2,3,4,5];
-  const pick = arr => arr[Math.floor(Math.random()*arr.length)];
-  let q, key, guard=0;
+  let q, guard=0;
   do {
-    const n = pick(focus);
-    if(G.mode === 'add'){
-      const b = 1 + Math.floor(Math.random()*20);
-      q = { a:n, b, op:'+', answer:n+b };
-    } else if(G.mode === 'divide'){
-      const quot = 1 + Math.floor(Math.random()*12);   // whole-number answer
-      q = { a:n*quot, b:n, op:'÷', answer:quot };       // (n×quot) ÷ n = quot
-    } else {
-      const b = 1 + Math.floor(Math.random()*12);
-      q = { a:n, b, op:'×', answer:n*b };
-    }
-    key = `${q.a}_${q.b}`;
-  } while(key === G.lastKey && guard++ < 8);
-  G.lastKey = key;
+    q = (G.mode==='hiragana' || G.mode==='katakana') ? makeKanaQuestion(G.mode) : makeMathQuestion();
+    guard++;
+  } while(q.key === G.lastKey && guard < 8);
+  G.lastKey = q.key;
   return q;
 }
 
-function genOptions(answer){
-  const opts = new Set([answer]);
-  let guard=0;
-  while(opts.size < 4 && guard++ < 50){
-    let d = answer + (Math.floor(Math.random()*9)-4);
-    if(Math.random()<0.4) d = answer + (Math.random()<0.5? -1:1)*(Math.ceil(Math.random()*3));
-    if(d>0 && d!==answer) opts.add(d);
+function makeMathQuestion(){
+  const focus = G.selected.size ? [...G.selected] : [1,2,3,4,5];
+  const n = pick(focus);
+  let a,b,op,answer;
+  if(G.mode === 'add'){
+    b = 1 + Math.floor(Math.random()*20); a=n; op='+'; answer=n+b;
+  } else if(G.mode === 'divide'){
+    const quot = 1 + Math.floor(Math.random()*12); a=n*quot; b=n; op='÷'; answer=quot;
+  } else {
+    b = 1 + Math.floor(Math.random()*12); a=n; op='×'; answer=n*b;
   }
-  while(opts.size<4){ opts.add(answer + opts.size); }
-  const arr = [...opts];
-  for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; }
-  return arr;
+  const nums = new Set([answer]); let g=0;
+  while(nums.size < 4 && g++ < 50){
+    let d = answer + (Math.floor(Math.random()*9)-4);
+    if(Math.random()<0.4) d = answer + (Math.random()<0.5?-1:1)*(Math.ceil(Math.random()*3));
+    if(d>0 && d!==answer) nums.add(d);
+  }
+  while(nums.size<4){ nums.add(answer + nums.size); }
+  const options = shuffle([...nums]).map(v => ({ disp:String(v), ok:v===answer }));
+  return {
+    promptHTML: `${a} ${op} ${b} = ?`,
+    options,
+    reveal: `${a} ${op} ${b} = ${answer}`,
+    key: `${a}_${op}_${b}`,
+  };
+}
+
+function makeKanaQuestion(script){
+  const entries = Object.entries(KANA[script]);   // [kana, romaji]
+  const words = KANA_WORDS[script];
+  const useWord = Math.random() < 0.3 && words.length;
+  let prompt, answer, pool, key, cls, meaning='';
+  if(useWord){
+    const w = pick(words);
+    prompt = w[0]; answer = w[1]; meaning = w[2];
+    pool = words.map(x => x[1]);
+    cls = 'kanaword'; key = `w_${prompt}`;
+  } else {
+    const e = pick(entries);
+    prompt = e[0]; answer = e[1];
+    pool = entries.map(x => x[1]);
+    cls = 'kana'; key = `k_${prompt}`;
+  }
+  const opts = new Set([answer]); let g=0;
+  while(opts.size < 4 && g++ < 100){ const d = pick(pool); if(d !== answer) opts.add(d); }
+  const options = shuffle([...opts]).map(r => ({ disp:r, ok:r===answer }));
+  return {
+    promptHTML: `<div class="qlabel">${useWord ? 'READ THE WORD' : 'READ THE SOUND'}</div><div class="${cls}">${prompt}</div>`,
+    options,
+    reveal: `${prompt} = ${answer}${meaning ? ' ('+meaning+')' : ''}`,
+    key,
+    speak: prompt,
+  };
 }
 
 function loadQuestion(){
@@ -1128,19 +1230,21 @@ function loadQuestion(){
   const seg = Math.min(SEASONS.length-1, Math.floor(G.qIndex / Math.ceil(G.total/SEASONS.length)));
   if(seg !== seasonNow) applySeason(seg);
   const q = makeQuestion();
-  G.current = { a:q.a, b:q.b, op:q.op, answer:q.answer, options:genOptions(q.answer) };
+  G.current = q;
 
   el('qtag').textContent = `QUESTION ${G.qIndex+1} / ${G.total}`;
-  el('question').textContent = `${q.a} ${q.op} ${q.b} = ?`;
+  el('question').innerHTML = q.promptHTML;
   el('progbar').style.width = `${(G.qIndex/G.total)*100}%`;
 
   const wrap = el('answers'); wrap.innerHTML='';
-  G.current.options.forEach(val=>{
+  q.options.forEach(opt=>{
     const btn = document.createElement('button');
-    btn.className='pxbtn ans ice'; btn.textContent=val;
-    btn.onclick = (e)=> answerClick(val, btn, e);
+    btn.className='pxbtn ans ice'; btn.textContent=opt.disp;
+    btn.dataset.ok = opt.ok ? '1' : '0';
+    btn.onclick = (e)=> answerClick(opt, btn, e);
     wrap.appendChild(btn);
   });
+  if(q.speak) speak(q.speak);
   if(Math.random()<0.5) say(IDLE[Math.floor(Math.random()*IDLE.length)]);
 }
 
@@ -1153,11 +1257,11 @@ function floaty(text, x, y, color){
   setTimeout(()=>f.remove(), 1000);
 }
 
-function answerClick(val, btn, e){
+function answerClick(opt, btn, e){
   if(G.locked) return;
   G.locked = true;
   Sound.resume();
-  const correct = val === G.current.answer;
+  const correct = !!(opt && opt.ok);
   const buttons = [...document.querySelectorAll('.ans')];
   buttons.forEach(b=> b.disabled = true);
 
@@ -1172,17 +1276,18 @@ function answerClick(val, btn, e){
     const r = btn.getBoundingClientRect();
     floaty(`+${gained}`, r.left + r.width/2 - 20, r.top - 10, '#ffd447');
     say(CHEERS[Math.floor(Math.random()*CHEERS.length)] + (G.streak>=3?` 🔥${G.streak} streak!`:''));
+    if(G.current.speak) speak(G.current.speak);
   } else {
     btn.classList.add('wrong');
     // reveal correct
-    buttons.forEach(b=>{ if(+b.textContent === G.current.answer) b.classList.add('correct'); });
+    buttons.forEach(b=>{ if(b.dataset.ok === '1') b.classList.add('correct'); });
     G.streak = 0;
     G.lives--;
     renderLives();
     Sound.wrong();
     playSad();
-    say(`${G.current.a} ${G.current.op} ${G.current.b} = ${G.current.answer}. ` +
-        ENCOURAGE[Math.floor(Math.random()*ENCOURAGE.length)]);
+    say(`${G.current.reveal}. ` + ENCOURAGE[Math.floor(Math.random()*ENCOURAGE.length)]);
+    if(G.current.speak) speak(G.current.speak);
   }
   updateHUD();
 

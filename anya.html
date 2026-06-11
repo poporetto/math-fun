@@ -227,6 +227,9 @@
       <button class="pxbtn green" id="playBtn">▶ PLAY</button>
       <button class="pxbtn gold" id="howBtn">HOW TO PLAY</button>
     </div>
+    <div class="row" style="margin-top:14px;">
+      <button class="pxbtn ice" id="ailseyBtn" style="font-size:11px;">❤️ Kakak, I'm done, it's your turn now</button>
+    </div>
   </div>
 
   <!-- ============ Level select ============ -->
@@ -1301,6 +1304,7 @@ function bindUI(){
   });
 
   el('hearBtn').onclick = ()=>{ Sound.click(); speak(G.lastSpeak); };
+  el('ailseyBtn').onclick = ()=>{ Sound.click(); window.location.href = 'index.html'; };
 
   el('againBtn').onclick = ()=>{ Sound.click(); startGame(); };
   el('menuBtn').onclick = ()=>{ Sound.click(); hide('endScreen'); show('startScreen'); };
