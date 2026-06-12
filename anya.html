@@ -280,7 +280,9 @@
     </div>
   </div>
 
-<script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+<!-- Three.js: load the vendored local copy first (works offline); fall back to CDN only if it's missing -->
+<script src="three.min.js"></script>
+<script>window.THREE||document.write('<script src="https://unpkg.com/three@0.128.0/build/three.min.js"><\/script>');</script>
 <script>
 /* ============================================================
    AILSEY'S MATH ADVENTURE

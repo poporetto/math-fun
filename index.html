@@ -99,6 +99,22 @@
   .kanaword{ font-size:44px; line-height:1.1; letter-spacing:3px; }
   .qlabel{ font-size:10px; color:var(--pink-deep); margin-bottom:8px; }
 
+  /* ---------- Visual math models ---------- */
+  .qeq{ margin-bottom:4px; }
+  .viz{ display:flex; flex-direction:column; align-items:center; gap:6px; margin:10px 0 2px; }
+  .vrow{ display:flex; gap:5px; justify-content:center; align-items:center; }
+  .vrow.vwrap{ flex-wrap:wrap; max-width:300px; }
+  .dot{ width:15px; height:15px; border-radius:50%; background:var(--pink);
+        border:2px solid var(--ink); box-sizing:border-box; }
+  .dot.g2{ background:var(--gold); }
+  .dot.off{ background:#e7eef3; border-color:#bcccd6; opacity:.45; }
+  .vgroup{ display:inline-flex; gap:4px; flex-wrap:wrap; max-width:124px; padding:6px;
+           border:2px dashed var(--ink); border-radius:8px; justify-content:center; }
+  .vplus{ font-size:20px; color:var(--ink); padding:0 2px; }
+  .wordprob{ font-size:13px; line-height:1.6; max-width:320px; margin:0 auto;
+             color:var(--ink); text-shadow:none; }
+  .wpemoji{ font-size:34px; margin-bottom:8px; }
+
   #answers{ display:grid; grid-template-columns:repeat(2,1fr); gap:12px;
             width:min(520px,94vw); }
   .ans{ font-size:20px; padding:18px 10px; }
@@ -237,7 +253,9 @@
       <div class="mode-row" id="modeRow">
         <button class="modebtn sel" data-mode="multiply">×<br>MULTIPLY</button>
         <button class="modebtn" data-mode="add">+<br>ADD</button>
+        <button class="modebtn" data-mode="subtract">−<br>SUBTRACT</button>
         <button class="modebtn" data-mode="divide">÷<br>DIVIDE</button>
+        <button class="modebtn" data-mode="word">📖<br>STORY</button>
         <button class="modebtn" data-mode="hiragana">あ<br>HIRAGANA</button>
         <button class="modebtn" data-mode="katakana">ア<br>KATAKANA</button>
       </div>
@@ -289,7 +307,9 @@
     </div>
   </div>
 
-<script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+<!-- Three.js: load the vendored local copy first (works offline); fall back to CDN only if it's missing -->
+<script src="three.min.js"></script>
+<script>window.THREE||document.write('<script src="https://unpkg.com/three@0.128.0/build/three.min.js"><\/script>');</script>
 <script>
 /* ============================================================
    AILSEY'S MATH ADVENTURE
@@ -1064,7 +1084,7 @@ function setMode(mode){
     b.classList.toggle('sel', b.dataset.mode === mode);
   });
   el('modeHint').textContent = MODE[mode].hint;
-  el('tableSection').style.display = MODE[mode].kana ? 'none' : '';
+  el('tableSection').style.display = (MODE[mode].kana || MODE[mode].noTable) ? 'none' : '';
 }
 
 /* ----------------- Japanese speech (read kana aloud) ------- */
@@ -1104,7 +1124,9 @@ function setCast(key){
 const MODE = {
   multiply: { op:'×', hint:'Then pick the times-tables to practice (1–20).' },
   add:      { op:'+', hint:'Then pick the numbers to add with (1–20).' },
+  subtract: { op:'−', hint:'Then pick the numbers to subtract from (1–20).' },
   divide:   { op:'÷', hint:'Then pick the division tables to practice (1–20).' },
+  word:     { noTable:true, hint:'Read each story problem and tap the answer!' },
   hiragana: { kana:true, hint:'Read the ひらがな and tap the correct sound!' },
   katakana: { kana:true, hint:'Read the カタカナ and tap the correct sound!' },
 };
@@ -1162,11 +1184,56 @@ function shuffle(arr){ const a=arr.slice();
 function makeQuestion(){
   let q, guard=0;
   do {
-    q = (G.mode==='hiragana' || G.mode==='katakana') ? makeKanaQuestion(G.mode) : makeMathQuestion();
+    if(G.mode==='hiragana' || G.mode==='katakana') q = makeKanaQuestion(G.mode);
+    else if(G.mode==='word') q = makeWordQuestion();
+    else q = makeMathQuestion();
     guard++;
   } while(q.key === G.lastKey && guard < 8);
   G.lastKey = q.key;
   return q;
+}
+
+// Four numeric answer choices (correct + 3 near-miss distractors), shuffled.
+function numOptions(answer){
+  const nums = new Set([answer]); let g=0;
+  while(nums.size < 4 && g++ < 50){
+    let d = answer + (Math.floor(Math.random()*9)-4);
+    if(Math.random()<0.4) d = answer + (Math.random()<0.5?-1:1)*(Math.ceil(Math.random()*3));
+    if(d>0 && d!==answer) nums.add(d);
+  }
+  while(nums.size<4){ nums.add(answer + nums.size); }
+  return shuffle([...nums]).map(v => ({ disp:String(v), ok:v===answer }));
+}
+
+// Visual model for a fact (array / groups / take-away). '' when too big to draw.
+function dots(n, cls){ return ('<span class="dot '+(cls||'')+'"></span>').repeat(n); }
+function mathViz(op, a, b, answer){
+  if(op === '×'){
+    const r = Math.min(a,b), c = Math.max(a,b);
+    if(r > 6 || c > 10) return '';
+    let rows = '';
+    for(let i=0;i<r;i++) rows += `<div class="vrow">${dots(c)}</div>`;
+    return `<div class="viz">${rows}</div>`;
+  }
+  if(op === '+'){
+    if(a > 12 || b > 12 || a+b > 24) return '';
+    return `<div class="viz"><div class="vrow vwrap">`+
+      `<span class="vgroup">${dots(a)}</span><span class="vplus">+</span>`+
+      `<span class="vgroup">${dots(b,'g2')}</span></div></div>`;
+  }
+  if(op === '−'){
+    if(a > 20) return '';
+    let s = '';
+    for(let i=0;i<a;i++) s += `<span class="dot ${i >= a-b ? 'off' : ''}"></span>`;
+    return `<div class="viz"><div class="vrow vwrap">${s}</div></div>`;
+  }
+  if(op === '÷'){
+    if(b > 6 || answer > 8) return '';
+    let groups = '';
+    for(let i=0;i<b;i++) groups += `<span class="vgroup">${dots(answer)}</span>`;
+    return `<div class="viz"><div class="vrow vwrap">${groups}</div></div>`;
+  }
+  return '';
 }
 
 function makeMathQuestion(){
@@ -1175,24 +1242,47 @@ function makeMathQuestion(){
   let a,b,op,answer;
   if(G.mode === 'add'){
     b = 1 + Math.floor(Math.random()*20); a=n; op='+'; answer=n+b;
+  } else if(G.mode === 'subtract'){
+    a = Math.max(n,2); b = 1 + Math.floor(Math.random()*(a-1)); op='−'; answer=a-b;
   } else if(G.mode === 'divide'){
     const quot = 1 + Math.floor(Math.random()*12); a=n*quot; b=n; op='÷'; answer=quot;
   } else {
     b = 1 + Math.floor(Math.random()*12); a=n; op='×'; answer=n*b;
   }
-  const nums = new Set([answer]); let g=0;
-  while(nums.size < 4 && g++ < 50){
-    let d = answer + (Math.floor(Math.random()*9)-4);
-    if(Math.random()<0.4) d = answer + (Math.random()<0.5?-1:1)*(Math.ceil(Math.random()*3));
-    if(d>0 && d!==answer) nums.add(d);
-  }
-  while(nums.size<4){ nums.add(answer + nums.size); }
-  const options = shuffle([...nums]).map(v => ({ disp:String(v), ok:v===answer }));
   return {
-    promptHTML: `${a} ${op} ${b} = ?`,
-    options,
+    promptHTML: `<div class="qeq">${a} ${op} ${b} = ?</div>${mathViz(op,a,b,answer)}`,
+    options: numOptions(answer),
     reveal: `${a} ${op} ${b} = ${answer}`,
     key: `${a}_${op}_${b}`,
+  };
+}
+
+// Story / word problems using the active cast's names.
+const WP_OBJ = [['🍎','apples'],['⭐','stars'],['🍪','cookies'],['🎈','balloons'],
+                ['🐟','fish'],['🌸','flowers'],['🍓','strawberries'],['🧁','cupcakes']];
+function makeWordQuestion(){
+  const hero = CAST_NOW.hero, buddy = CAST_NOW.buddy;
+  const [emoji,name] = pick(WP_OBJ);
+  const type = pick(['mul','add','sub','div']);
+  let a,b,answer,text;
+  if(type === 'mul'){
+    a = 2+Math.floor(Math.random()*5); b = 2+Math.floor(Math.random()*5); answer = a*b;
+    text = `${hero} has ${a} baskets. Each basket holds ${b} ${emoji}. How many ${name} in all?`;
+  } else if(type === 'add'){
+    a = 2+Math.floor(Math.random()*9); b = 2+Math.floor(Math.random()*9); answer = a+b;
+    text = `${hero} picked ${a} ${emoji} and ${buddy} picked ${b} more. How many ${name} altogether?`;
+  } else if(type === 'sub'){
+    a = 5+Math.floor(Math.random()*10); b = 1+Math.floor(Math.random()*(a-1)); answer = a-b;
+    text = `${hero} had ${a} ${emoji} and gave ${b} to ${buddy}. How many ${name} are left?`;
+  } else {
+    const each = 2+Math.floor(Math.random()*4); b = 2+Math.floor(Math.random()*3); a = each*b; answer = each;
+    text = `${hero} shares ${a} ${emoji} equally with ${b} friends. How many ${name} does each friend get?`;
+  }
+  return {
+    promptHTML: `<div class="wordprob"><div class="wpemoji">${emoji}</div>${text}</div>`,
+    options: numOptions(answer),
+    reveal: `Answer: ${answer} ${emoji}`,
+    key: `wp_${type}_${a}_${b}`,
   };
 }
 
